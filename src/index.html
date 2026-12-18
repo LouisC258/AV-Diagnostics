@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#020617">
+  <title>AV 設備在線測試工具 (旗艦工程版 v3)</title>
+  <!-- PWA_MANIFEST -->
+  <!-- INLINE_STYLE -->
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-200 overflow-x-hidden relative selection:bg-blue-500/30">
+
+  <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-blue-600/10 blur-[120px] pointer-events-none"></div>
+  <div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-purple-600/10 blur-[120px] pointer-events-none"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-[999] flex flex-col gap-3 pointer-events-none"></div>
+
+  <div class="max-w-6xl mx-auto p-4 md:p-8 relative z-10">
+
+    <!-- Top Bar: Offline-First & Auto-save Status + Developer Credit -->
+    <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+      <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 bg-slate-900/60 px-3 py-1 rounded-full border border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>離線優先 · IndexedDB 多圖存證 + 自動存檔</span>
+        <span id="autosave-time" class="text-slate-500 ml-1"></span>
+      </div>
+      <span class="text-[10px] font-semibold tracking-widest text-slate-500 uppercase bg-slate-900/60 px-3 py-1 rounded-full border border-slate-700/50 backdrop-blur-md shadow-sm">
+        Developed By <span class="text-blue-400">Louis CHU</span> · v3.0
+      </span>
+    </div>
+
+    <header class="mb-8 flex flex-col md:flex-row items-center justify-between border-b border-slate-800/60 pb-8 gap-6">
+      <div class="text-center md:text-left flex flex-col items-center md:items-start">
+        <div class="inline-flex items-center justify-center p-2 bg-slate-900/50 rounded-xl border border-white/5 mb-3 backdrop-blur-md shadow-lg">
+          <i data-lucide="activity" class="w-6 h-6 text-blue-400 mr-2"></i>
+          <span class="text-xs font-semibold tracking-widest text-slate-400 uppercase">Pro T&amp;C Diagnostics Suite</span>
+        </div>
+        <h1 class="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent inline-block drop-shadow-sm">
+          AV 硬體綜合診斷平台
+        </h1>
+        <p class="text-slate-400 mt-2 font-medium text-sm md:text-base">零外網依賴一站式檢測：對數 RTA、LED Mapping、Lip-Sync、RS-232/HTTP 中控及電子簽核報告</p>
+      </div>
+      <div class="flex flex-col items-end gap-3 w-full md:w-auto">
+        <div class="flex flex-wrap gap-2 w-full md:w-auto">
+          <button onclick="window.avApp.saveProjectJSON()" class="flex-1 md:flex-none flex items-center justify-center px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition-all border border-slate-700">
+            <i data-lucide="download" class="w-4 h-4 mr-1.5 text-emerald-400"></i> 備份 JSON
+          </button>
+          <button onclick="window.avApp.triggerLoadProject()" class="flex-1 md:flex-none flex items-center justify-center px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition-all border border-slate-700">
+            <i data-lucide="folder-open" class="w-4 h-4 mr-1.5 text-blue-400"></i> 載入 JSON
+          </button>
+          <button onclick="window.avApp.resetAllProjectData()" class="flex-1 md:flex-none flex items-center justify-center px-3.5 py-2.5 bg-slate-900 hover:bg-red-950/60 text-slate-400 hover:text-red-400 rounded-xl text-xs font-semibold transition-all border border-slate-800 hover:border-red-800/60" title="清空所有紀錄與相片">
+            <i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i> 重置
+          </button>
+          <input type="file" id="file-upload-json" accept=".json" class="hidden" onchange="window.avApp.loadProjectJSON(event)">
+        </div>
+        <button onclick="window.avApp.openExportModal()" class="w-full md:w-auto group flex items-center justify-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold transition-all duration-300 shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] hover:-translate-y-0.5">
+          <i data-lucide="file-signature" class="w-5 h-5 mr-2 group-hover:animate-bounce"></i> 簽署並匯出報告 (PDF)
+        </button>
+        <div class="flex items-center gap-2 bg-slate-900/60 px-4 py-2 rounded-lg border border-slate-800 w-full justify-between md:w-auto">
+          <span class="text-xs font-medium text-slate-400">驗收完成進度:</span>
+          <span id="overall-progress" class="text-sm font-bold text-blue-400">0 / 8</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="flex overflow-x-auto no-scrollbar gap-2 mb-8 bg-slate-900/40 p-1.5 rounded-2xl text-sm md:text-base border border-slate-700/50 backdrop-blur-md shadow-xl max-w-full">
+      <button onclick="window.avApp.switchTab('audio')" id="tab-btn-audio" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 bg-slate-700/80 text-white shadow-md ring-1 ring-white/10 relative">
+        <i data-lucide="volume-2" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 音頻 <span id="badge-audio" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('camera')" id="tab-btn-camera" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="video" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 視訊 <span id="badge-camera" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('display')" id="tab-btn-display" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="monitor" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 顯示器 <span id="badge-display" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('network')" id="tab-btn-network" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="wifi" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 網絡 <span id="badge-network" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('io')" id="tab-btn-io" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="hand" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 觸控/鍵鼠 <span id="badge-io" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('broadcast')" id="tab-btn-broadcast" class="tab-btn flex-1 min-w-[100px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="radio" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 導播 <span id="badge-broadcast" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('edid')" id="tab-btn-edid" class="tab-btn flex-1 min-w-[120px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="cable" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> EDID <span id="badge-edid" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+      <button onclick="window.avApp.switchTab('control')" id="tab-btn-control" class="tab-btn flex-1 min-w-[120px] flex items-center justify-center py-3 px-4 rounded-xl font-medium transition-all duration-300 text-slate-400 hover:text-white hover:bg-slate-800/60 relative">
+        <i data-lucide="terminal" class="w-4 h-4 md:w-5 md:h-5 mr-2"></i> 中控 <span id="badge-control" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-600"></span>
+      </button>
+    </div>
+
+    <main class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+      <div class="lg:col-span-3">
+        <!-- ================= 1. 音頻測試 Tab ================= -->
+        <div id="tab-audio" class="tab-content active space-y-6">
+          <div class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+            <div class="flex flex-wrap justify-between items-center mb-5 gap-4">
+              <div>
+                <h3 class="text-2xl font-bold flex items-center text-white">
+                  <i data-lucide="volume-2" class="mr-3 text-blue-400"></i> 音頻與聲學診斷
+                </h3>
+                <p class="text-slate-400 text-sm mt-1">輸出電平保護、聲道極性相位、對數定頻掃描與 1/3-Octave 對數 RTA。</p>
+              </div>
+              <button id="btn-audio-stop" onclick="window.avApp.stopAudioPlayback()" disabled class="px-6 py-2.5 bg-red-500/10 border border-red-500/50 hover:bg-red-600 hover:border-red-600 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed text-red-400 rounded-xl font-bold transition-all flex items-center text-sm">
+                <i data-lucide="square" class="w-4 h-4 mr-2 fill-current"></i> 停止播放音源
+              </button>
+            </div>
+
+            <!-- 新增：輸出主電平控制 (Master Output Gain) -->
+            <div class="mb-6 bg-slate-950/70 p-4 rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+              <div class="flex items-center gap-3 flex-1">
+                <span class="text-xs font-semibold text-slate-300 whitespace-nowrap flex items-center">
+                  <i data-lucide="gauge" class="w-4 h-4 mr-1.5 text-emerald-400"></i> 輸出電平 (PA 保護):
+                </span>
+                <input type="range" id="audio-master-db" min="-40" max="0" value="-12" step="1" oninput="window.avApp.setMasterOutputDb(this.value)" class="flex-1 accent-emerald-500 cursor-pointer">
+                <span id="audio-master-db-label" class="text-sm font-mono font-bold text-emerald-400 w-20 text-right">-12 dBFS</span>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="window.avApp.setMasterOutputDb(-20)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">-20dB (Ref)</button>
+                <button onclick="window.avApp.setMasterOutputDb(-12)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">-12dB</button>
+                <button onclick="window.avApp.setMasterOutputDb(-6)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded text-[11px] font-mono border border-slate-700">-6dB</button>
+              </div>
+            </div>
+
+            <div class="space-y-7">
+              <!-- 基礎定位與相位 -->
+              <div>
+                <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
+                  <h4 class="text-xs font-semibold tracking-widest text-slate-500 uppercase">基礎聲道定位 (1kHz) 與極性相位</h4>
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="text-slate-500">相位音源:</span>
+                    <select id="phase-source-mode" class="bg-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1 border border-slate-700 outline-none">
+                      <option value="pink" selected>粉紅噪音 (推薦 PA 現場)</option>
+                      <option value="tone">400Hz 鋸齒波</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <button id="btn-audio-left" onclick="window.avApp.playTone(-1, 'left')" class="audio-btn p-4 rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="block text-base mb-1">左聲道 (L)</span>
+                    <span class="text-xs font-normal text-slate-400">Pan -1.0</span>
+                  </button>
+                  <button id="btn-audio-right" onclick="window.avApp.playTone(1, 'right')" class="audio-btn p-4 rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="block text-base mb-1">右聲道 (R)</span>
+                    <span class="text-xs font-normal text-slate-400">Pan +1.0</span>
+                  </button>
+                  <button id="btn-audio-inphase" onclick="window.avApp.playPhaseTest(true)" class="audio-btn p-4 rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="block text-base mb-1">同相 (In-Phase)</span>
+                    <span class="text-xs font-normal text-slate-400">正中結像實淨</span>
+                  </button>
+                  <button id="btn-audio-outphase" onclick="window.avApp.playPhaseTest(false)" class="audio-btn p-4 rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="block text-base mb-1">反相 (180° Out)</span>
+                    <span class="text-xs font-normal text-slate-400">低頻抵消散漫</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 進階聲學噪音 -->
+              <div>
+                <div class="flex items-center mb-4">
+                  <div class="h-px bg-slate-700/50 flex-1"></div>
+                  <h4 class="text-xs font-semibold tracking-widest text-slate-500 uppercase px-4">PA 調音與頻率響應信號</h4>
+                  <div class="h-px bg-slate-700/50 flex-1"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <button id="btn-audio-pink" onclick="window.avApp.playPinkNoise()" class="audio-btn p-4 flex flex-col items-center justify-center text-center rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="text-base mb-1">粉紅噪音 (Pink Noise)</span>
+                    <span class="text-[11px] font-normal text-slate-400">每八度音程能量相等 (RTA 調 EQ 標準)</span>
+                  </button>
+                  <button id="btn-audio-white" onclick="window.avApp.playWhiteNoise()" class="audio-btn p-4 flex flex-col items-center justify-center text-center rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="text-base mb-1">白噪音 (White Noise)</span>
+                    <span class="text-[11px] font-normal text-slate-400">全頻段等幅輸出 (高頻投射與遮蔽測試)</span>
+                  </button>
+                  <button id="btn-audio-sweep" onclick="window.avApp.playSweep()" class="audio-btn p-4 flex flex-col items-center justify-center text-center rounded-xl font-bold transition-all bg-slate-800/80 border border-slate-700 text-slate-300 hover:bg-slate-700">
+                    <span class="text-base mb-1">全頻掃描 (Log Sweep)</span>
+                    <span class="text-[11px] font-normal text-slate-400">20Hz - 20kHz (10秒) 檢查分音與箱體異音</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 升級：對數刻度定頻正弦波發生器 -->
+              <div class="bg-slate-950/60 p-5 rounded-xl border border-slate-800">
+                <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+                  <span class="text-sm font-semibold text-white flex items-center">
+                    <i data-lucide="sliders" class="w-4 h-4 mr-2 text-indigo-400"></i> 定點正弦波發生器 (對數刻度 · 精準調低頻共振)
+                  </span>
+                  <div class="flex items-center gap-2">
+                    <input type="number" id="custom-freq-input" min="20" max="20000" value="1000" oninput="window.avApp.updateCustomFreqFromInput(this.value)" class="w-20 bg-slate-900 text-indigo-300 font-mono text-xs font-bold px-2 py-1 rounded border border-slate-700 outline-none focus:border-indigo-500 text-right">
+                    <span id="custom-freq-label" class="text-sm font-mono font-bold text-indigo-400 min-w-[68px]">1 kHz</span>
+                    <button id="btn-audio-custom" onclick="window.avApp.toggleCustomTone()" class="audio-btn px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-all shadow">播放定頻</button>
+                  </div>
+                </div>
+                <input type="range" id="custom-freq-slider" min="0" max="1000" value="566" step="1" oninput="window.avApp.updateCustomFreqFromSlider(this.value)" class="w-full accent-indigo-500 cursor-pointer mb-3">
+                <div class="flex flex-wrap gap-2 justify-between">
+                  <span class="text-[10px] text-slate-500 self-center">快速頻點:</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button onclick="window.avApp.setQuickFreq(63)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">63Hz (Sub)</button>
+                    <button onclick="window.avApp.setQuickFreq(125)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">125Hz (Boom)</button>
+                    <button onclick="window.avApp.setQuickFreq(250)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">250Hz (Mud)</button>
+                    <button onclick="window.avApp.setQuickFreq(500)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">500Hz (Boxy)</button>
+                    <button onclick="window.avApp.setQuickFreq(1000)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">1kHz (Ref)</button>
+                    <button onclick="window.avApp.setQuickFreq(2500)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">2.5kHz (Feedback)</button>
+                    <button onclick="window.avApp.setQuickFreq(4000)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">4kHz (Sibilance)</button>
+                    <button onclick="window.avApp.setQuickFreq(10000)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-mono border border-slate-700">10kHz (Air)</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 升級版：1/3-Octave 對數 RTA & Delay 計算機 -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 flex flex-col">
+                  <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-semibold text-white flex items-center"><i data-lucide="bar-chart-2" class="w-4 h-4 mr-1.5 text-blue-400"></i> 1/3-Octave 對數 RTA</span>
+                    <div class="flex gap-1.5">
+                      <button onclick="window.avApp.resetRTAPeaks()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-slate-700" title="重置紅線峰值">重置 Peak</button>
+                      <button id="rta-btn-start" onclick="window.avApp.startRTA()" class="text-[10px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded transition-colors shadow">啟動麥克風</button>
+                      <button id="rta-btn-stop" onclick="window.avApp.stopRTA()" class="hidden text-[10px] font-bold bg-red-600 hover:bg-red-500 text-white px-2.5 py-1 rounded transition-colors shadow">停止</button>
+                    </div>
+                  </div>
+                  <div class="flex justify-between text-[11px] font-mono mb-2 bg-slate-900 px-2.5 py-1 rounded border border-slate-800">
+                    <span class="text-slate-400">主頻率 (Feedback): <strong id="rta-peak-freq" class="text-amber-400">-- Hz</strong></span>
+                    <span class="text-slate-400">RMS: <strong id="rta-dbfs" class="text-emerald-400">-- dBFS</strong></span>
+                  </div>
+                  <canvas id="rta-canvas" class="w-full h-36 bg-slate-900 rounded-lg border border-slate-700"></canvas>
+                </div>
+
+                <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 flex flex-col">
+                  <span class="text-sm font-semibold text-white flex items-center mb-3"><i data-lucide="calculator" class="w-4 h-4 mr-2 text-blue-400"></i> 補聲喇叭 Audio Delay 計算機</span>
+                  <div class="flex gap-2 mb-3">
+                    <div class="flex-1">
+                      <label class="text-[10px] text-slate-400">主擴與補聲距離差 (米)</label>
+                      <input type="number" id="delay-dist" oninput="window.avApp.calculateAudioDelay()" value="10" class="w-full bg-slate-800 text-white text-xs p-2 rounded outline-none border border-slate-700 mt-1 focus:border-blue-500">
+                    </div>
+                    <div class="flex-1">
+                      <label class="text-[10px] text-slate-400">現場環境溫度 (°C)</label>
+                      <input type="number" id="delay-temp" oninput="window.avApp.calculateAudioDelay()" value="22" class="w-full bg-slate-800 text-white text-xs p-2 rounded outline-none border border-slate-700 mt-1 focus:border-blue-500">
+                    </div>
+                  </div>
+                  <div class="mt-auto bg-slate-900/80 p-3 rounded-lg border border-slate-800 flex justify-between items-center">
+                    <span class="text-xs text-slate-400">聲速: <strong id="sound-speed" class="text-slate-200">344.6 m/s</strong></span>
+                    <div class="text-right">
+                      <span class="text-[10px] text-slate-400 block">DSP 建議 Delay</span>
+                      <span id="delay-result" class="text-lg font-bold text-emerald-400">29.02 ms</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 2. 攝像頭測試 Tab ================= -->
+        <div id="tab-camera" class="tab-content space-y-6">
+          <div class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+            <h3 class="text-2xl font-bold mb-2 flex items-center text-white">
+              <i data-lucide="video" class="mr-3 text-teal-400"></i> 攝像頭、PTZ 構圖與麥克風測試
+            </h3>
+
+            <div id="cam-idle" class="text-center py-16 block">
+              <div class="w-24 h-24 bg-teal-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-teal-500/20">
+                <i data-lucide="camera" class="w-10 h-10 text-teal-400"></i>
+              </div>
+              <p class="text-slate-400 mb-8 max-w-md mx-auto">支援 USB 視訊會議鏡頭、HDMI Capture Card（無收音亦會自動降級預覽）及實物投影機構圖校準。</p>
+              <button onclick="window.avApp.startCamTest()" class="px-8 py-4 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-bold transition-all duration-300 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(13,148,136,0.3)] hover:-translate-y-1">
+                <i data-lucide="power" class="mr-2 w-5 h-5"></i> 啟動視訊與音訊設備
+              </button>
+              <div id="cam-error" class="hidden mt-6 text-red-400 bg-red-950/50 p-4 rounded-xl border border-red-900"></div>
+            </div>
+
+            <div id="cam-active" class="space-y-5 hidden">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/50 p-4 rounded-xl border border-slate-800">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wide">視訊輸入源 (Camera / Capture Card)</label>
+                  <select id="video-source" onchange="window.avApp.switchCamDevice()" class="w-full bg-slate-800 text-white text-xs rounded-lg px-3 py-2.5 border border-slate-700 outline-none"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wide">音訊輸入源 (Microphone / DSP USB)</label>
+                  <select id="audio-source" onchange="window.avApp.switchCamDevice()" class="w-full bg-slate-800 text-white text-xs rounded-lg px-3 py-2.5 border border-slate-700 outline-none"></select>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2 items-center justify-between bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="window.avApp.toggleCamMirror()" id="btn-cam-mirror" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 flex items-center transition-all">
+                    <i data-lucide="flip-horizontal" class="w-3.5 h-3.5 mr-1.5 text-teal-400"></i> 水平鏡像: 開啟 (自拍)
+                  </button>
+                  <button onclick="window.avApp.toggleCamGrid()" id="btn-cam-grid" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 flex items-center transition-all">
+                    <i data-lucide="grid" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i> PTZ 構圖網格: 關閉
+                  </button>
+                  <button onclick="window.avApp.toggleCamFreeze()" id="btn-cam-freeze" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 flex items-center transition-all" title="將當前畫面變成半透明殘影，方便調校第二支鏡頭構圖與色溫一致">
+                    <i data-lucide="layers" class="w-3.5 h-3.5 mr-1.5 text-purple-400"></i> 凍結殘影對比 (Ghost)
+                  </button>
+                </div>
+                <button onclick="window.avApp.stopCamTest()" class="px-3.5 py-1.5 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 rounded-lg text-xs font-semibold transition-all">停止設備</button>
+              </div>
+
+              <div class="relative bg-black rounded-xl overflow-hidden aspect-video border border-slate-700 shadow-2xl">
+                <video id="video-preview" autoplay playsinline muted class="w-full h-full object-cover transform scale-x-[-1]"></video>
+                <canvas id="cam-freeze-canvas" class="hidden absolute inset-0 w-full h-full object-cover opacity-45 pointer-events-none"></canvas>
+
+                <div id="cam-grid-overlay" class="hidden absolute inset-0 pointer-events-none">
+                  <div class="w-full h-full grid grid-cols-3 grid-rows-3">
+                    <div class="border-r border-b border-amber-400/40"></div>
+                    <div class="border-r border-b border-amber-400/40"></div>
+                    <div class="border-b border-amber-400/40"></div>
+                    <div class="border-r border-b border-amber-400/40"></div>
+                    <div class="border-r border-b border-amber-400/40 flex items-center justify-center">
+                      <div class="w-8 h-8 relative flex items-center justify-center">
+                        <div class="w-full h-[1.5px] bg-red-500"></div>
+                        <div class="h-full w-[1.5px] bg-red-500 absolute"></div>
+                      </div>
+                    </div>
+                    <div class="border-b border-amber-400/40"></div>
+                    <div class="border-r border-amber-400/40"></div>
+                    <div class="border-r border-amber-400/40"></div>
+                    <div></div>
+                  </div>
+                  <div class="absolute inset-x-[25%] top-[12%] bottom-[15%] border-2 border-dashed border-teal-400/60 rounded-t-full flex items-start justify-center pt-2">
+                    <span class="bg-black/70 text-teal-300 text-[10px] px-2 py-0.5 rounded">講者構圖參考區 (Headroom)</span>
+                  </div>
+                </div>
+
+                <div class="absolute top-3 left-3 bg-black/75 px-3 py-1.5 rounded-lg text-xs font-medium text-white backdrop-blur-md border border-white/10 flex items-center">
+                  <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse mr-2"></span>
+                  即時預覽 <span id="video-res" class="ml-1 text-teal-300 font-mono"></span>
+                </div>
+              </div>
+
+              <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium text-slate-300 flex items-center"><i data-lucide="mic" class="w-4 h-4 mr-2 text-teal-400"></i> 麥克風收音動態偵測</span>
+                  <span id="cam-vol-pct" class="text-xs font-mono text-teal-400">0%</span>
+                </div>
+                <div class="h-3 w-full bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700/50">
+                  <div id="volume-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-75 w-0"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 3. 顯示器測試 Tab ================= -->
+        <div id="tab-display" class="tab-content space-y-6">
+          <div id="display-container" class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl relative overflow-hidden">
+
+            <div id="display-header" class="flex justify-between items-center mb-8 relative z-10">
+              <h3 class="text-2xl font-bold flex items-center text-white">
+                <i data-lucide="monitor-play" class="mr-3 text-pink-400"></i> 顯示器、投影與 LED Wall 校準
+              </h3>
+              <button onclick="window.avApp.toggleFullscreen()" class="flex items-center px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl text-sm font-medium transition-all hover:shadow-lg">
+                <i data-lucide="maximize" class="w-4 h-4 mr-2"></i> 全螢幕模式
+              </button>
+            </div>
+
+            <button id="btn-exit-fs" onclick="window.avApp.toggleFullscreen()" class="hidden absolute top-6 right-6 z-[80] bg-black/70 hover:bg-black text-white px-5 py-2.5 border border-white/20 rounded-xl backdrop-blur-md transition-colors font-medium">退出全螢幕 (Esc)</button>
+
+            <!-- 壞點檢測 (升級：8 色 + 方向鍵 + 自動輪播) -->
+            <div id="dead-pixel-overlay" onclick="window.avApp.nextPixelColor(event)" class="hidden absolute inset-0 z-[90] cursor-pointer flex-col items-center justify-center bg-black transition-colors duration-150">
+              <div class="bg-black/75 text-white px-6 py-3.5 rounded-xl border border-white/20 backdrop-blur-md text-center space-y-2">
+                <div class="font-bold text-base"><span id="dp-color-name">純黑 (Black)</span> (<span id="dp-counter">1</span>/<span id="dp-total">8</span>)</div>
+                <div class="text-[11px] text-slate-300">點擊畫面或按 ← / → / 空白鍵切換 · Esc 退出</div>
+                <div class="flex justify-center gap-2 pt-1">
+                  <button id="btn-dp-auto" onclick="window.avApp.toggleDpAutoCycle(event)" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-semibold">自動輪播 (2s)</button>
+                  <button onclick="event.stopPropagation(); window.avApp.endDeadPixelTest()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs font-semibold border border-white/20">退出</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 新增：分格灰階 (16/32 階) + 色彩還原測試 -->
+            <div id="grayscale-overlay" class="hidden absolute inset-0 z-[90] flex-col bg-black p-6 overflow-hidden">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="text-white font-bold text-sm">分格灰階與色彩參考 (Stepped Grayscale)</span>
+                  <button id="btn-gs-16" onclick="window.avApp.setGrayscaleStepCount(16)" class="px-3 py-1 rounded bg-blue-600 text-white text-xs font-bold">16 階</button>
+                  <button id="btn-gs-32" onclick="window.avApp.setGrayscaleStepCount(32)" class="px-3 py-1 rounded bg-slate-800 text-slate-300 text-xs">32 階</button>
+                </div>
+                <button onclick="window.avApp.endGrayscaleTest()" class="bg-black/80 hover:bg-black border border-white/20 text-white px-4 py-2 rounded-xl text-xs font-medium z-[95]">退出灰階 (Esc)</button>
+              </div>
+              <div id="grayscale-steps-bars" class="flex-1 flex border border-white/20 rounded-lg overflow-hidden mb-4"></div>
+              <div class="h-24 flex border border-white/20 rounded-lg overflow-hidden text-xs font-mono font-bold">
+                <div class="flex-1 flex items-end justify-center pb-2 text-white" style="background:#ff0000">R 255</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-black" style="background:#00ff00">G 255</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-white" style="background:#0000ff">B 255</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-black" style="background:#00ffff">Cyan</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-white" style="background:#ff00ff">Magenta</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-black" style="background:#ffff00">Yellow</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-black" style="background:#ffffff">White</div>
+                <div class="flex-1 flex items-end justify-center pb-2 text-white" style="background:#000000">Black</div>
+              </div>
+            </div>
+
+            <!-- PLUGE 測試圖 -->
+            <div id="pluge-overlay" class="hidden absolute inset-0 z-[90] flex-col items-center justify-center bg-black overflow-hidden">
+              <div class="w-full max-w-4xl h-64 flex border border-white/20">
+                <div class="flex-1 flex bg-[#030303] relative border-r border-white/20">
+                  <div class="w-1/3 bg-[#000000] h-full flex items-center justify-center"><span class="text-[10px] text-white/40">Super Black (-4%)</span></div>
+                  <div class="w-1/3 bg-[#040404] h-full flex items-center justify-center"><span class="text-[10px] text-white/40">Black (0%)</span></div>
+                  <div class="w-1/3 bg-[#0a0a0a] h-full flex items-center justify-center"><span class="text-[10px] text-white/40">Dark Gray (+4%)</span></div>
+                </div>
+                <div class="flex-1 flex bg-[#fafafa] relative">
+                  <div class="w-1/3 bg-[#f5f5f5] h-full flex items-center justify-center"><span class="text-[10px] text-black/40">Light Gray (96%)</span></div>
+                  <div class="w-1/3 bg-[#fcfcfc] h-full flex items-center justify-center"><span class="text-[10px] text-black/40">White (100%)</span></div>
+                  <div class="w-1/3 bg-[#ffffff] h-full flex items-center justify-center"><span class="text-[10px] text-black/40">Super White (104%)</span></div>
+                </div>
+              </div>
+              <p class="text-white mt-8 text-sm max-w-lg text-center opacity-70">調校亮度 (Brightness)：直到剛好看不到最左邊的黑色線條。<br>調校對比 (Contrast)：直到能清晰分辨右邊三條白色線條。</p>
+              <button onclick="window.avApp.endPlugeTest()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors z-[95]">退出 PLUGE (Esc)</button>
+            </div>
+
+            <!-- 對齊網格與 Safe Area 百分比 -->
+            <div id="grid-overlay" class="hidden absolute inset-0 z-[90] alignment-grid flex-col items-center justify-center overflow-hidden">
+              <div class="absolute inset-[5%] border-[3px] border-yellow-500/80 pointer-events-none flex items-start justify-start p-2">
+                <span class="text-yellow-500/80 text-lg font-bold drop-shadow-md">95% Action Safe</span>
+              </div>
+              <div class="absolute inset-[10%] border-[2px] border-red-500/80 pointer-events-none flex items-start justify-start p-2">
+                <span class="text-red-500/80 text-lg font-bold drop-shadow-md">90% Title Safe</span>
+              </div>
+              <div class="w-[60vmin] h-[60vmin] border-2 border-white rounded-full flex items-center justify-center relative shadow-[0_0_30px_rgba(255,255,255,0.2)]">
+                <div class="w-[30vmin] h-[30vmin] border-2 border-red-500 rounded-full flex items-center justify-center relative">
+                  <div class="absolute w-full h-[1px] bg-red-500"></div><div class="absolute h-full w-[1px] bg-red-500"></div>
+                </div>
+              </div>
+              <button onclick="window.avApp.endGridTest()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors z-[95]">退出網格 (Esc)</button>
+            </div>
+
+            <!-- Chroma 4:4:4 測試 -->
+            <div id="chroma-overlay" class="hidden absolute inset-0 z-[90] flex-col items-center justify-center overflow-hidden" style="background: repeating-linear-gradient(to bottom, #ff0000, #ff0000 1px, #0000ff 1px, #0000ff 2px);">
+              <div class="bg-black/80 p-8 rounded-2xl border border-white/20 backdrop-blur-md text-center max-w-2xl mx-4 shadow-2xl relative z-10">
+                <h2 class="text-white text-5xl md:text-6xl font-bold mb-4 tracking-widest" style="text-shadow: 2px 2px 0px #ff0000, -2px -2px 0px #0000ff;">4:4:4 CHROMA</h2>
+                <p class="text-slate-300 text-sm md:text-base leading-relaxed">如果你見到文字邊緣或背景線條出現模糊、起格(鋸齒)、或者有灰色雜訊，代表影像信號被壓縮至 4:2:2 或 4:2:0。<br>完美嘅 4:4:4 傳輸應該係極致清晰嘅純淨紅藍色。</p>
+              </div>
+              <button onclick="window.avApp.endChromaTest()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors shadow-lg z-[95]">退出 Chroma (Esc)</button>
+            </div>
+
+            <!-- LED 拼接縫隙檢測圖 -->
+            <div id="led-seam-overlay" class="hidden absolute inset-0 z-[90] led-seam-pattern flex-col items-center justify-center overflow-hidden">
+              <div class="bg-black/80 p-6 rounded-2xl border border-white/20 backdrop-blur-md text-center shadow-2xl relative z-10 mx-4 max-w-xl">
+                <h2 class="text-white text-2xl md:text-3xl font-bold mb-2">LED 模組拼接檢測 (Seam Test)</h2>
+                <p class="text-slate-300 text-sm">高密度的 1px 像素級網格。如果 LED 箱體之間存在物理高低差、拼接縫隙過大或過小，此圖案會於接縫處產生明顯的視覺斷層或摩爾紋。</p>
+              </div>
+              <button onclick="window.avApp.endLedSeamTest()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors shadow-lg z-[95]">退出檢測 (Esc)</button>
+            </div>
+
+            <!-- 新增：LED Wall 箱體 Mapping 全螢幕圖 -->
+            <div id="led-map-overlay" class="hidden absolute inset-0 z-[90] bg-black items-center justify-center overflow-hidden">
+              <canvas id="led-map-canvas" class="w-full h-full block"></canvas>
+              <button onclick="window.avApp.endLedMappingTest()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors shadow-lg z-[95]">退出 Mapping (Esc)</button>
+            </div>
+
+            <div class="space-y-8 relative z-10">
+              <div>
+                <h4 class="display-title text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">刷新率與殘影 (UFO Test)</h4>
+                <div id="ufo-container" class="relative w-full h-20 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-inner animate-ufo">
+                  <div class="absolute top-0 bottom-0 flex items-center w-full">
+                    <div class="ufo-circle w-12 h-12 bg-white rounded-full flex items-center justify-center font-bold text-slate-900 text-xs shadow-[0_0_15px_rgba(255,255,255,0.5)]">UFO</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 class="display-title text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">連續灰階漸變 (Color Banding)</h4>
+                <div id="gray-container" class="w-full h-16 rounded-xl grayscale-gradient border border-slate-700 shadow-inner"></div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <button onclick="window.avApp.startDeadPixelTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="pipette" class="w-5 h-5 mr-2 text-pink-400"></i> 壞點與純色檢測 (8色/輪播)
+                </button>
+                <button onclick="window.avApp.startGrayscaleTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="columns-3" class="w-5 h-5 mr-2 text-indigo-400"></i> 16/32 分格灰階與色塊
+                </button>
+                <button onclick="window.avApp.startGridTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="grid" class="w-5 h-5 mr-2 text-pink-400"></i> 投影幾何對齊網格
+                </button>
+                <button onclick="window.avApp.startPlugeTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="contrast" class="w-5 h-5 mr-2 text-pink-400"></i> PLUGE 黑白階校準
+                </button>
+                <button onclick="window.avApp.startChromaTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="palette" class="w-5 h-5 mr-2 text-pink-400"></i> Chroma 4:4:4 抽樣測試
+                </button>
+                <button onclick="window.avApp.startLedSeamTest()" class="w-full py-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-semibold flex items-center justify-center transition-all hover:-translate-y-0.5">
+                  <i data-lucide="layout-grid" class="w-5 h-5 mr-2 text-blue-400"></i> LED 模組拼接細網格
+                </button>
+              </div>
+
+              <!-- 新增：LED Wall 箱體 Mapping 網格生成器 -->
+              <div class="bg-slate-950/60 p-5 rounded-xl border border-blue-500/30 space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <h4 class="text-sm font-bold text-white flex items-center">
+                      <i data-lucide="grid-2x2" class="w-4 h-4 mr-2 text-blue-400"></i> LED Wall 箱體 Mapping 測試圖生成器 (Novastar / Brompton)
+                    </h4>
+                    <p class="text-[11px] text-slate-400 mt-0.5">輸入箱體解像度與排列，生成帶編號 (C1-R1...) 與邊界框的像素對點圖。</p>
+                  </div>
+                  <span id="led-map-total-res" class="text-xs font-mono font-bold text-blue-300 bg-blue-950/60 px-3 py-1 rounded-lg border border-blue-800">1024 × 512 px (32 箱體)</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div>
+                    <label class="text-[10px] text-slate-400">箱體寬度 (px)</label>
+                    <input type="number" id="led-cab-w" value="128" min="16" oninput="window.avApp.updateLedMappingPreviewMeta()" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">箱體高度 (px)</label>
+                    <input type="number" id="led-cab-h" value="128" min="16" oninput="window.avApp.updateLedMappingPreviewMeta()" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">橫向箱體數 (Cols)</label>
+                    <input type="number" id="led-cab-cols" value="8" min="1" oninput="window.avApp.updateLedMappingPreviewMeta()" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">縱向箱體數 (Rows)</label>
+                    <input type="number" id="led-cab-rows" value="4" min="1" oninput="window.avApp.updateLedMappingPreviewMeta()" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div class="col-span-2 sm:col-span-1">
+                    <label class="text-[10px] text-slate-400">縮放模式</label>
+                    <select id="led-map-scale-mode" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                      <option value="pixel" selected>1:1 像素點對點</option>
+                      <option value="fit">等比置中縮放</option>
+                      <option value="stretch">滿屏拉伸</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+                  <div class="flex flex-wrap gap-1.5 items-center">
+                    <span class="text-[10px] text-slate-500">常用箱體:</span>
+                    <button onclick="window.avApp.setLedCabPreset(128,128)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">128×128</button>
+                    <button onclick="window.avApp.setLedCabPreset(160,160)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">160×160</button>
+                    <button onclick="window.avApp.setLedCabPreset(200,200)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">200×200</button>
+                    <button onclick="window.avApp.setLedCabPreset(250,250)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700">250×250</button>
+                  </div>
+                  <button onclick="window.avApp.startLedMappingTest()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition-all shadow flex items-center">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5 mr-1.5"></i> 輸出全螢幕 Mapping 圖
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800 flex flex-col gap-4 shadow-inner">
+                  <span class="text-sm font-semibold text-white flex items-center whitespace-nowrap"><i data-lucide="projector" class="w-4 h-4 mr-2 text-pink-400"></i> 投影距離驗算 (Throw Distance)</span>
+                  <div class="flex gap-2 w-full">
+                    <div class="flex-1"><label class="text-[10px] text-slate-400">幕布寬度 (米)</label><input type="number" id="throw-width" oninput="window.avApp.calcThrowDistance()" value="3" class="w-full bg-slate-800 text-white text-xs p-2 rounded outline-none border border-slate-700 mt-1"></div>
+                    <div class="flex-1"><label class="text-[10px] text-slate-400">鏡頭 Throw Ratio</label><input type="number" id="throw-ratio" oninput="window.avApp.calcThrowDistance()" value="1.2" step="0.1" class="w-full bg-slate-800 text-white text-xs p-2 rounded outline-none border border-slate-700 mt-1"></div>
+                  </div>
+                  <div class="text-right text-sm text-slate-400 whitespace-nowrap mt-auto">鏡頭安裝距離:<br><span id="throw-result" class="text-xl font-bold text-pink-400">3.60 米</span></div>
+                </div>
+
+                <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800 flex flex-col gap-4 shadow-inner">
+                  <span class="text-sm font-semibold text-white flex items-center whitespace-nowrap"><i data-lucide="monitor-speaker" class="w-4 h-4 mr-2 text-blue-400"></i> LED 牆觀看距離評估</span>
+                  <div class="flex gap-2 w-full">
+                    <div class="flex-1"><label class="text-[10px] text-slate-400">Pixel Pitch 點間距 (mm)</label><input type="number" id="led-pitch" oninput="window.avApp.calcLedDistance()" value="1.5" step="0.1" class="w-full bg-slate-800 text-white text-xs p-2 rounded outline-none border border-slate-700 mt-1"></div>
+                  </div>
+                  <div class="text-right text-sm text-slate-400 whitespace-nowrap mt-auto flex justify-between">
+                    <div class="text-left"><span class="text-[10px] text-slate-500">視覺無顆粒距離</span><br><span id="led-min-dist" class="text-base font-bold text-slate-300">1.50 米</span></div>
+                    <div><span class="text-[10px] text-slate-500">最佳舒適觀看距離</span><br><span id="led-opt-dist" class="text-xl font-bold text-blue-400">3.75 米</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 4. 網絡測試 Tab ================= -->
+        <div id="tab-network" class="tab-content space-y-6">
+          <div class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl space-y-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6 border-b border-slate-800 pb-6">
+              <div>
+                <h3 class="text-2xl font-bold flex items-center text-white">
+                  <i data-lucide="wifi" class="mr-3 text-cyan-400"></i> 網絡通訊、AVoIP 頻寬與 PoE 驗算
+                </h3>
+                <p class="text-slate-400 text-sm mt-1">外網 RTT 延遲測試、內網 IP 段掃描及 Switch 負載評估。</p>
+              </div>
+              <div class="flex items-center gap-4 bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+                <div class="text-center pr-4 border-r border-slate-800">
+                  <span id="ping-value" class="text-3xl font-bold text-cyan-400 font-mono">--</span>
+                  <span class="block text-[10px] text-slate-500 uppercase">WAN RTT (ms)</span>
+                </div>
+                <div class="space-y-2">
+                  <select id="ping-target" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-1.5 border border-slate-700 outline-none">
+                    <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+                    <option value="google">Google (8.8.8.8)</option>
+                  </select>
+                  <button onclick="window.avApp.startPingTest()" class="w-full px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-all flex items-center justify-center">
+                    <i data-lucide="activity" class="w-3.5 h-3.5 mr-1"></i> <span id="ping-status">測速 Ping</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="bg-slate-950/60 p-5 rounded-xl border border-slate-800 flex flex-col">
+                <h4 class="text-sm font-bold text-white flex items-center mb-4">
+                  <i data-lucide="network" class="w-4 h-4 mr-2 text-cyan-400"></i> AV-over-IP &amp; Dante 總頻寬驗算
+                </h4>
+                <div class="space-y-3 mb-4">
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="text-[10px] text-slate-400">AVoIP 編碼器數量 (TX)</label>
+                      <input type="number" id="avoip-tx" oninput="window.avApp.calcAvoipPoE(true)" value="8" min="0" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                    </div>
+                    <div>
+                      <label class="text-[10px] text-slate-400">每路串流碼率 (Mbps)</label>
+                      <select id="avoip-bitrate" onchange="window.avApp.calcAvoipPoE(true)" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                        <option value="750" selected>750 Mbps (NVX 4K60 4:4:4)</option>
+                        <option value="350">350 Mbps (NVX 1080p / 標準)</option>
+                        <option value="850">850 Mbps (JPEG2000 1G 極限)</option>
+                        <option value="50">50 Mbps (H.264 / H.265 編碼)</option>
+                        <option value="150">150 Mbps (NDI High Bandwidth)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">Dante / AES67 音訊流數量 (Multicast Flows)</label>
+                    <input type="number" id="avoip-dante" oninput="window.avApp.calcAvoipPoE(true)" value="16" min="0" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                </div>
+                <div class="mt-auto bg-slate-900 p-3.5 rounded-xl border border-slate-800 flex justify-between items-center">
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">預估總吞吐量 (Trunk)</span>
+                    <span id="avoip-total-gbps" class="text-xl font-bold text-cyan-400 font-mono">6.10 Gbps</span>
+                  </div>
+                  <span id="avoip-uplink-badge" class="px-2.5 py-1 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">需 10G SFP+ Trunk</span>
+                </div>
+              </div>
+
+              <div class="bg-slate-950/60 p-5 rounded-xl border border-slate-800 flex flex-col">
+                <h4 class="text-sm font-bold text-white flex items-center mb-4">
+                  <i data-lucide="zap" class="w-4 h-4 mr-2 text-amber-400"></i> Switch PoE 供電功率預算 (Budget)
+                </h4>
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                  <div>
+                    <label class="text-[10px] text-slate-400">PoE (15.4W)<br><span class="text-[9px] text-slate-500">Dante咪/面板</span></label>
+                    <input type="number" id="poe-af" oninput="window.avApp.calcAvoipPoE(true)" value="4" min="0" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">PoE+ (30W)<br><span class="text-[9px] text-slate-500">NVX/PTZ/Touch</span></label>
+                    <input type="number" id="poe-at" oninput="window.avApp.calcAvoipPoE(true)" value="8" min="0" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">PoE++ (60W)<br><span class="text-[9px] text-slate-500">高功DSP/怪獸級</span></label>
+                    <input type="number" id="poe-bt" oninput="window.avApp.calcAvoipPoE(true)" value="0" min="0" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <label class="text-[10px] text-slate-400">交換機額定 PoE 總功率 (Switch Budget)</label>
+                  <select id="poe-switch-max" onchange="window.avApp.calcAvoipPoE(true)" class="w-full bg-slate-800 text-white text-xs p-2 rounded border border-slate-700 mt-1">
+                    <option value="180">180W (小型 8-16 Port PoE Switch)</option>
+                    <option value="370" selected>370W (標準 24/48 Port PoE+ Switch)</option>
+                    <option value="740">740W (高功率雙電源 AV Switch 如 M4250)</option>
+                    <option value="1440">1440W (核心機房滿載 PoE++ Switch)</option>
+                  </select>
+                </div>
+                <div class="mt-auto bg-slate-900 p-3.5 rounded-xl border border-slate-800 flex justify-between items-center">
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">滿載需求 (連 20% 緩衝)</span>
+                    <span id="poe-total-watts" class="text-xl font-bold text-amber-400 font-mono">301.6W</span>
+                  </div>
+                  <span id="poe-status-badge" class="px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">供電充裕 (Pass)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 升級：內網 IP 段掃描 + Port 選擇 + HTTPS 提醒 -->
+            <div class="bg-slate-950/60 p-5 rounded-xl border border-slate-800">
+              <div id="lan-https-warning" class="hidden mb-3 text-[11px] text-amber-300 bg-amber-950/40 border border-amber-700/50 rounded-lg px-3 py-2">
+                偵測到目前為 HTTPS 網頁（如 GitHub Pages），瀏覽器可能會因 Mixed Content 封鎖內網 <code>http://</code> 探測；如需掃描內網設備，請下載單檔離線版 <code>AV-Diagnostics.html</code> 於本機執行。
+              </div>
+              <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+                <div>
+                  <h4 class="text-sm font-bold text-white flex items-center">
+                    <i data-lucide="radar" class="w-4 h-4 mr-2 text-emerald-400"></i> 內網設備 Web 介面存活探測 (支援 IP 區段展開)
+                  </h4>
+                  <p class="text-[11px] text-slate-400">支援逗號分隔或區段語法（例如 <code>192.168.1.10-25</code>、<code>192.168.1.50:8080</code>），單次上限 64 台。</p>
+                </div>
+                <div class="flex gap-2 items-center">
+                  <select id="lan-sweep-port" class="bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none">
+                    <option value="80" selected>Port 80 (HTTP)</option>
+                    <option value="443">Port 443 (HTTPS)</option>
+                    <option value="8080">Port 8080</option>
+                  </select>
+                  <button onclick="window.avApp.sweepLanIPs()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all shadow">開始掃描 IP</button>
+                </div>
+              </div>
+              <input type="text" id="lan-ip-list" value="192.168.1.1, 192.168.1.10-15, 127.0.0.1" class="w-full bg-slate-900 text-white text-xs font-mono p-2.5 rounded-lg border border-slate-700 outline-none mb-3" placeholder="例如: 192.168.1.10-25, 192.168.1.50:8080">
+              <div id="lan-sweep-results" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 5. 觸控與鍵鼠測試 Tab ================= -->
+        <div id="tab-io" class="tab-content space-y-6">
+          <div class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div>
+                <h3 class="text-xl font-bold flex items-center text-white">
+                  <i data-lucide="tablet-smartphone" class="mr-3 text-emerald-400"></i> 互動觸控螢幕 (IFP / Touch Panel) 驗收測試
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">提供全螢幕四邊與對稱雙對角 X 型死角檢測及多點觸控追蹤。</p>
+              </div>
+              <button onclick="window.avApp.startTouchMatrixTest()" class="w-full md:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-sm shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all flex items-center justify-center whitespace-nowrap">
+                <i data-lucide="maximize-2" class="w-4 h-4 mr-2"></i> 啟動全螢幕觸控測試
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mt-5 bg-slate-950/60 p-4 rounded-xl border border-slate-800 text-center">
+              <div>
+                <span class="text-[11px] text-slate-400 block">邊緣與 X 型格仔完成率</span>
+                <span id="touch-grid-stat" class="text-2xl font-bold text-emerald-400 font-mono">0%</span>
+              </div>
+              <div>
+                <span class="text-[11px] text-slate-400 block">最大同時觸控點數 (Multi-Touch)</span>
+                <span id="touch-max-points-stat" class="text-2xl font-bold text-blue-400 font-mono">0 Points</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white">
+                <i data-lucide="mouse-pointer-2" class="mr-3 text-orange-400"></i> USB 滑鼠 / 無線簡報器回報率
+              </h3>
+              <p class="text-xs text-slate-400 mb-4 flex-1">在下方區域快速畫圈，測試 USB Extender (KVM) 傳輸有否掉幀。</p>
+              <div id="mouse-area" class="w-full h-32 bg-slate-950/50 rounded-xl border-2 border-dashed border-slate-700 hover:border-orange-500/50 transition-colors flex flex-col items-center justify-center cursor-crosshair relative overflow-hidden group">
+                <span id="mouse-hz-display" class="text-3xl font-bold text-orange-400 relative z-10">0 Hz</span>
+                <span class="text-xs font-medium text-slate-500 mt-2 relative z-10 bg-slate-900 px-2 py-1 rounded-full border border-slate-800">Max: <span id="mouse-hz-max" class="text-white">0</span> Hz</span>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white">
+                <i data-lucide="keyboard" class="mr-3 text-pink-400"></i> 鍵盤防鬼鍵 (N-Key Rollover)
+              </h3>
+              <p class="text-xs text-slate-400 mb-4 flex-1">同時按下多個按鍵測試 KVM 訊號完整性。</p>
+              <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-700 h-32 flex flex-col items-center justify-center shadow-inner relative">
+                <div class="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-pink-400 to-rose-500 mb-1" id="keys-count">0</div>
+                <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-2">鍵同步觸發</div>
+                <div id="keys-display" class="w-full flex flex-wrap gap-1 justify-center text-xs font-mono font-medium text-slate-400 h-[40px] overflow-hidden">(未按鍵)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 6. 導播測試 Tab ================= -->
+        <div id="tab-broadcast" class="tab-content space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 升級版 Lip-Sync 幀計數器與時間刻度尺 -->
+            <div class="bg-slate-900/60 p-6 md:p-8 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl md:col-span-2">
+              <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+                <h3 class="text-xl font-bold flex items-center text-white">
+                  <i data-lucide="clapperboard" class="mr-3 text-amber-400"></i> 影音同步測試 (Lip-Sync 刻度與幀計數器)
+                </h3>
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="text-slate-400">參考幀率:</span>
+                  <select id="lipsync-fps" class="bg-slate-800 text-white rounded-lg px-2.5 py-1 border border-slate-700 outline-none">
+                    <option value="25">25 fps (PAL)</option>
+                    <option value="30">30 fps (NTSC)</option>
+                    <option value="50">50 fps</option>
+                    <option value="60" selected>60 fps</option>
+                  </select>
+                </div>
+              </div>
+              <p class="text-sm text-slate-400 mb-4">指針掃過中央 <code>0ms</code> 紅線時同步觸發 50ms 白色閃光與 1kHz 嗶聲。用手機慢動作拍攝畫面即可直讀影音時間差 (ms)。</p>
+              <canvas id="lipsync-canvas" class="w-full h-28 bg-slate-950 rounded-xl border-2 border-slate-700 mb-4 block"></canvas>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="window.avApp.playSyncPulse()" class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold shadow-[0_0_15px_rgba(217,119,6,0.3)] transition-all flex justify-center items-center text-sm">
+                  <i data-lucide="zap" class="w-4 h-4 mr-2"></i> 單次同步脈衝 (Single Pulse)
+                </button>
+                <button onclick="window.avApp.toggleAutoPulse()" id="btn-auto-pulse" class="w-full py-3 bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 rounded-xl text-sm font-semibold transition-all">
+                  啟動 2 秒循環同步刻度 + 脈衝
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white">
+                <i data-lucide="test-tube" class="mr-3 text-indigo-400"></i> SMPTE 彩條與 1kHz 基準音
+              </h3>
+              <p class="text-xs text-slate-400 mb-4 flex-1">全螢幕輸出廣播級 SMPTE Color Bars 並伴隨 -20dBFS 1kHz 正弦波。</p>
+              <button onclick="window.avApp.startSmpteOutput()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold shadow-[0_0_15px_rgba(79,70,229,0.3)] transition-all flex justify-center items-center">
+                <i data-lucide="monitor-up" class="w-4 h-4 mr-2"></i> 輸出全螢幕測試信號
+              </button>
+            </div>
+
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white">
+                <i data-lucide="clock" class="mr-3 text-emerald-400"></i> 控台大時鐘 (Stage Timer Clock)
+              </h3>
+              <p class="text-xs text-slate-400 mb-4">高反差全螢幕秒數時鐘，適合放置於 Confidence Monitor 或導播預覽。</p>
+              <button onclick="window.avApp.toggleFullscreenClock()" class="w-full py-3 mt-auto bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white rounded-xl font-bold transition-all flex justify-center items-center">
+                開啟全螢幕時鐘
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 7. EDID 與頻寬測試 Tab ================= -->
+        <div id="tab-edid" class="tab-content space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+              <h3 class="text-lg font-bold mb-3 flex items-center text-white">
+                <i data-lucide="scan-line" class="mr-3 text-fuchsia-400"></i> 多螢幕 Virtual EDID 掃描
+              </h3>
+              <p class="text-xs text-slate-400 mb-4">透過 Window Management API 讀取當前連接的所有延伸顯示器解像度與色深。</p>
+              <button onclick="window.avApp.readVirtualEDID()" class="w-full py-3 bg-fuchsia-600 hover:bg-fuchsia-500 text-white rounded-xl text-sm font-bold transition-all shadow-[0_0_15px_rgba(192,38,211,0.3)] mb-4 flex justify-center items-center">
+                <i data-lucide="search" class="w-4 h-4 mr-2"></i> 掃描連接顯示器
+              </button>
+              <div id="edid-results" class="space-y-3 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar">
+                <div class="text-xs font-medium text-slate-500 text-center py-6 bg-slate-950/50 rounded-xl border border-slate-800">點擊上方按鈕讀取</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+              <h3 class="text-lg font-bold mb-3 flex items-center text-white">
+                <i data-lucide="calculator" class="mr-3 text-green-400"></i> 基頻視訊頻寬計算機 (HDMI / DP)
+              </h3>
+              <div class="space-y-3 mb-4 bg-slate-950/50 p-4 rounded-xl border border-slate-800">
+                <div>
+                  <label class="text-[10px] text-slate-400">解像度 (Resolution)</label>
+                  <select id="calc-res" onchange="window.avApp.calculateBandwidth()" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none mt-1">
+                    <option value="1920x1080">1920x1080 (FHD)</option>
+                    <option value="1920x1200">1920x1200 (WUXGA)</option>
+                    <option value="2560x1440">2560x1440 (QHD)</option>
+                    <option value="3840x2160" selected>3840x2160 (4K UHD)</option>
+                    <option value="7680x4320">7680x4320 (8K UHD)</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[10px] text-slate-400">刷新率 (Refresh Rate)</label>
+                    <select id="calc-fps" onchange="window.avApp.calculateBandwidth()" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none mt-1">
+                      <option value="30">30 Hz</option>
+                      <option value="50">50 Hz</option>
+                      <option value="60" selected>60 Hz</option>
+                      <option value="120">120 Hz</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400">色深與抽樣 (Chroma)</label>
+                    <select id="calc-chroma" onchange="window.avApp.calculateBandwidth()" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none mt-1">
+                      <option value="24" selected>8-bit 4:4:4 / RGB</option>
+                      <option value="30">10-bit 4:4:4 (HDR)</option>
+                      <option value="20">10-bit 4:2:2</option>
+                      <option value="16">8-bit 4:2:2</option>
+                      <option value="12">8-bit 4:2:0</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="bg-slate-800/80 p-4 rounded-xl border border-slate-700 text-center">
+                <div id="calc-result-gbps" class="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-500 mb-1">13.74 Gbps</div>
+                <div id="calc-result-req" class="text-[11px] font-semibold text-white bg-emerald-600 inline-block px-3 py-1 rounded">HDMI 2.0 (18G TMDS) / HDBaseT 3.0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 8. 中控與控制 Tab ================= -->
+        <div id="tab-control" class="tab-content space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- RS-232 串口測試 (升級 HEX RX + 串口參數 + 自訂 Macro) -->
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white"><i data-lucide="terminal" class="mr-3 text-purple-400"></i> Web Serial (RS-232 調試器)</h3>
+              <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">支援 ASCII / HEX 雙向收發、時間戳記、完整 8N1/8E1 參數及自訂常用捷徑。</p>
+
+              <div class="mb-3 bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+                <label class="text-[10px] text-purple-300 font-semibold block mb-1">常用 AV 設備 RS-232 指令庫 (一鍵套用):</label>
+                <select id="serial-preset" onchange="window.avApp.applySerialPreset(this.value)" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none">
+                  <option value="">-- 選擇設備指令範本 --</option>
+                  <optgroup label="Epson 投影機 (ESC/VP21 - 9600)">
+                    <option value="epson_on">Epson: 開機 (PWR ON)</option>
+                    <option value="epson_off">Epson: 關機 (PWR OFF)</option>
+                    <option value="epson_status">Epson: 查詢電源狀態 (PWR?)</option>
+                    <option value="epson_hdmi1">Epson: 切換至 HDMI 1 (SOURCE 30)</option>
+                    <option value="epson_hdbaset">Epson: 切換至 HDBaseT (SOURCE 80)</option>
+                  </optgroup>
+                  <optgroup label="Extron 矩陣 / 切換器 (SIS - 9600)">
+                    <option value="extron_in1_all">Extron: Input 1 切至 All Outputs (1*!)</option>
+                    <option value="extron_in1_out1">Extron: Input 1 切至 Output 1 (1*1!)</option>
+                    <option value="extron_info">Extron: 查詢設備資訊 (I)</option>
+                  </optgroup>
+                  <optgroup label="WyreStorm 簡報切換器 (115200)">
+                    <option value="wyrestorm_in1_out1">WyreStorm: 切換 In 1 至 Out 1 (SET SW in1 out1)</option>
+                    <option value="wyrestorm_status">WyreStorm: 查詢版本狀態 (GET VER)</option>
+                  </optgroup>
+                  <optgroup label="Sony 投影機 / 顯示器 (38400 / HEX)">
+                    <option value="sony_on">Sony 投影機: 開機 (A9 17 2E 00 00 00 3F 9A)</option>
+                    <option value="sony_off">Sony 投影機: 關機 (A9 17 2F 00 00 00 3F 9A)</option>
+                  </optgroup>
+                  <optgroup label="VISCA PTZ 攝像頭 (9600 / HEX)">
+                    <option value="visca_home">VISCA Cam 1: 回到 Home 位 (81 01 06 04 FF)</option>
+                    <option value="visca_preset1">VISCA Cam 1: 呼叫 Preset 1 (81 01 04 3F 02 01 FF)</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-4 gap-1.5 mb-2">
+                <select id="serial-baud" onchange="window.avApp.handleSerialParamChange()" class="col-span-2 bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-700 outline-none">
+                  <option value="9600">Baud: 9600</option>
+                  <option value="19200">Baud: 19200</option>
+                  <option value="38400">Baud: 38400</option>
+                  <option value="57600">Baud: 57600</option>
+                  <option value="115200">Baud: 115200</option>
+                </select>
+                <select id="serial-databits" onchange="window.avApp.handleSerialParamChange()" class="bg-slate-800 text-white text-xs rounded-lg px-1.5 py-1.5 border border-slate-700 outline-none" title="Data Bits">
+                  <option value="8" selected>8 bit</option>
+                  <option value="7">7 bit</option>
+                </select>
+                <select id="serial-parity" onchange="window.avApp.handleSerialParamChange()" class="bg-slate-800 text-white text-xs rounded-lg px-1.5 py-1.5 border border-slate-700 outline-none" title="Parity">
+                  <option value="none" selected>None</option>
+                  <option value="even">Even</option>
+                  <option value="odd">Odd</option>
+                </select>
+              </div>
+
+              <div class="flex gap-2 mb-3">
+                <select id="serial-stopbits" onchange="window.avApp.handleSerialParamChange()" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-700 outline-none w-24" title="Stop Bits">
+                  <option value="1" selected>1 Stop</option>
+                  <option value="2">2 Stop</option>
+                </select>
+                <button onclick="window.avApp.connectSerial()" class="flex-1 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition-all shadow-md">連接 Port</button>
+                <button onclick="window.avApp.disconnectSerial()" class="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg transition-all">斷開</button>
+              </div>
+
+              <div class="flex justify-between items-center text-[10px] font-semibold tracking-wider uppercase text-slate-500 mb-2 gap-2">
+                <span class="truncate">狀態: <span id="serial-status" class="text-slate-500 font-bold">未連接</span></span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <select id="serial-rx-mode" class="bg-slate-800 text-emerald-300 text-[10px] rounded px-1.5 py-0.5 border border-slate-700 outline-none">
+                    <option value="ascii" selected>RX: ASCII</option>
+                    <option value="hex">RX: HEX</option>
+                  </select>
+                  <button onclick="window.avApp.clearSerialLog()" class="text-slate-400 hover:text-white">清空 Log</button>
+                </div>
+              </div>
+
+              <textarea id="serial-rx" readonly class="w-full h-28 bg-slate-950 border border-slate-700 rounded-lg p-2 text-[11px] text-emerald-400 font-mono mb-3 outline-none resize-none shadow-inner custom-scrollbar" placeholder="TX/RX 收發終端紀錄..."></textarea>
+
+              <div class="flex gap-1.5 mb-3">
+                <select id="serial-format" class="bg-slate-800 text-white text-xs rounded-lg px-2 border border-slate-700 outline-none w-28">
+                  <option value="ascii_cr" selected>ASCII + CR</option>
+                  <option value="ascii_crlf">ASCII + CRLF</option>
+                  <option value="ascii">純 ASCII</option>
+                  <option value="hex">HEX 十六進制</option>
+                </select>
+                <input type="text" id="serial-tx" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono outline-none focus:border-purple-500" placeholder="指令 (如 PWR ON)">
+                <button onclick="window.avApp.sendSerial()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition-all shadow-md">Send</button>
+              </div>
+
+              <!-- 自訂指令捷徑區 -->
+              <div class="mt-auto pt-2.5 border-t border-slate-800">
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="text-[10px] text-slate-400 font-semibold">自訂常用捷徑 (Macros):</span>
+                  <button onclick="window.avApp.saveCurrentAsSerialMacro()" class="text-[10px] text-purple-300 hover:text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700">+ 存為捷徑</button>
+                </div>
+                <div id="serial-macro-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- HTTP API 測試器 (升級 Auth / 自訂 Headers + HTTPS 提醒) -->
+            <div class="bg-slate-900/60 p-6 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-2xl flex flex-col">
+              <h3 class="text-lg font-bold mb-2 flex items-center text-white"><i data-lucide="server" class="mr-3 text-purple-400"></i> HTTP REST API 測試器</h3>
+              <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">發送 HTTP 請求測試 Crestron NVX/CP4、Q-SYS Core、Shure MXA 等網絡化 AV 設備，支援驗證標頭。</p>
+
+              <div id="http-https-warning" class="hidden mb-3 text-[11px] text-amber-300 bg-amber-950/40 border border-amber-700/50 rounded-lg px-3 py-2">
+                目前為 HTTPS 網頁，對內網 <code>http://</code> 設備發送 API 請求會受瀏覽器 Mixed Content 封鎖；建議使用離線版於本機執行。
+              </div>
+
+              <div class="mb-3 bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+                <label class="text-[10px] text-purple-300 font-semibold block mb-1">常用 AV 設備 REST API 範本:</label>
+                <select id="http-preset" onchange="window.avApp.applyHttpPreset(this.value)" class="w-full bg-slate-800 text-white text-xs rounded-lg px-2.5 py-2 border border-slate-700 outline-none">
+                  <option value="">-- 選擇 REST API 範本 --</option>
+                  <option value="qsys_status">Q-SYS Core: 查詢系統狀態 (GET /api/v0/systems/1/state)</option>
+                  <option value="nvx_route">Crestron NVX: 切換串流訂閱路由 (POST /Device/StreamReceive)</option>
+                  <option value="shure_mute">Shure MXA920 / P300: 切換靜音狀態 (POST /api/v1/audio/mute)</option>
+                  <option value="crestron_cws">Crestron CP4/RMC4 CWS: 觸發場景 Preset 1 (POST /cws/api/room/preset)</option>
+                  <option value="pjlink_web">Projector Web Control: 讀取設備首頁 (GET /index.html)</option>
+                </select>
+              </div>
+
+              <div class="flex gap-2 mb-2.5">
+                <select id="http-method" class="bg-slate-800 text-white text-xs rounded-lg px-2 border border-slate-700 outline-none w-20">
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                </select>
+                <input type="text" id="http-url" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono outline-none focus:border-purple-500" placeholder="http://192.168.1.50/api/status">
+              </div>
+
+              <!-- Auth / Custom Headers -->
+              <div class="flex gap-2 mb-2.5">
+                <select id="http-auth-type" onchange="window.avApp.onHttpAuthTypeChange()" class="bg-slate-800 text-white text-xs rounded-lg px-2 py-1.5 border border-slate-700 outline-none w-36">
+                  <option value="none" selected>Auth: 無驗證</option>
+                  <option value="bearer">Bearer Token</option>
+                  <option value="basic">Basic Auth</option>
+                  <option value="custom">自訂 JSON Headers</option>
+                </select>
+                <input type="text" id="http-auth-value" class="hidden flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none focus:border-purple-500" placeholder="輸入驗證資料...">
+              </div>
+
+              <textarea id="http-body" class="w-full h-16 bg-slate-950 border border-slate-700 rounded-lg p-2 text-[10px] text-slate-300 font-mono mb-3 outline-none resize-none shadow-inner custom-scrollbar focus:border-purple-500" placeholder="Request Body (JSON 格式) - 僅 POST/PUT 適用..."></textarea>
+              <button onclick="window.avApp.sendHttpRequest()" class="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition-all mb-3 shadow-md flex items-center justify-center"><i data-lucide="send" class="w-3.5 h-3.5 mr-1.5"></i> 發送 API Request</button>
+
+              <textarea id="http-res" readonly class="w-full flex-1 min-h-[80px] bg-slate-950 border border-slate-700 rounded-lg p-2 text-[10px] text-slate-400 font-mono outline-none resize-none shadow-inner custom-scrollbar" placeholder="Response 接收區..."></textarea>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 右側 驗收控制面板 (佔 1/4) -->
+      <div class="lg:col-span-1 space-y-4">
+        <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-700/50 backdrop-blur-xl shadow-xl sticky top-4">
+          <h3 class="text-lg font-bold mb-4 flex items-center text-white border-b border-slate-800 pb-3">
+            <i data-lucide="clipboard-list" class="mr-2 text-blue-400 w-5 h-5"></i> 驗收紀錄面板
+          </h3>
+          <p class="text-xs text-slate-400 mb-4">針對當前測試項目記錄結果、備註與多張存證相片，自動儲存於本機。</p>
+          <div id="status-panel-content" class="space-y-4"></div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ================= 全螢幕組件區 ================= -->
+    <!-- SMPTE Fullscreen -->
+    <div id="smpte-fullscreen" class="hidden fixed inset-0 z-[70] flex-col bg-black">
+      <div class="smpte-top">
+        <div style="background:#c0c0c0; flex:1"></div><div style="background:#c0c000; flex:1"></div><div style="background:#00c0c0; flex:1"></div><div style="background:#00c000; flex:1"></div><div style="background:#c000c0; flex:1"></div><div style="background:#c00000; flex:1"></div><div style="background:#0000c0; flex:1"></div>
+      </div>
+      <div class="smpte-mid">
+        <div style="background:#0000c0; flex:1"></div><div style="background:#000000; flex:1"></div><div style="background:#c000c0; flex:1"></div><div style="background:#000000; flex:1"></div><div style="background:#00c0c0; flex:1"></div><div style="background:#000000; flex:1"></div><div style="background:#c0c0c0; flex:1"></div>
+      </div>
+      <div class="smpte-bot">
+        <div style="background:#00214c; flex: 1.25"></div><div style="background:#ffffff; flex: 1.25"></div><div style="background:#32006a; flex: 1.25"></div><div style="background:#000000; flex: 1.25"></div><div style="background:#090909; flex: 0.42"></div><div style="background:#000000; flex: 0.42"></div><div style="background:#121212; flex: 0.42"></div><div style="background:#000000; flex: 1.25"></div>
+      </div>
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div class="bg-black/60 px-8 py-5 rounded-2xl text-center backdrop-blur-xl border border-white/10 shadow-2xl">
+          <p class="text-white text-3xl font-bold mb-2 tracking-wider">1kHz -20dBFS Tone Active</p>
+          <p class="text-slate-400 font-medium">Press <kbd class="px-2 py-1 bg-slate-800 rounded mx-1 text-slate-300">ESC</kbd> to exit</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clock Fullscreen -->
+    <div id="clock-fullscreen" class="hidden fixed inset-0 z-[70] bg-black items-center justify-center">
+      <div id="fs-clock-time" class="text-[18vw] font-mono text-emerald-400 font-bold tracking-tight drop-shadow-[0_0_25px_rgba(52,211,153,0.3)]">00:00:00</div>
+      <button onclick="window.avApp.exitClockFullscreen()" class="absolute top-6 right-6 bg-black/80 hover:bg-black border border-white/20 text-white px-5 py-2.5 rounded-xl backdrop-blur-md transition-colors text-sm">退出時鐘 (Esc)</button>
+    </div>
+
+    <!-- IFP 全螢幕多點觸控與邊緣死角測試畫布 -->
+    <div id="touch-fullscreen" class="hidden fixed inset-0 z-[85] bg-slate-950 select-none overflow-hidden" style="touch-action: none;">
+      <canvas id="touch-canvas" class="w-full h-full block"></canvas>
+      <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <div class="bg-slate-900/85 px-6 py-4 rounded-2xl border border-slate-700 backdrop-blur-md text-center max-w-md shadow-2xl pointer-events-auto">
+          <h4 class="text-white font-bold text-lg mb-1">IFP 觸控死角與多點測試</h4>
+          <p class="text-xs text-slate-400 mb-3">請用手指或觸控筆沿四邊及 X 型對角線劃過所有紅色方格，並同時測試多點觸控。</p>
+          <div class="flex justify-center gap-6 text-xs font-mono mb-4">
+            <span>格仔進度: <strong id="fs-touch-pct" class="text-emerald-400">0%</strong></span>
+            <span>當前/最大觸控點: <strong id="fs-touch-pts" class="text-blue-400">0 / 0</strong></span>
+          </div>
+          <div class="flex gap-2 justify-center">
+            <button onclick="window.avApp.resetTouchGrid()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold border border-slate-700">重置格仔</button>
+            <button onclick="window.avApp.stopTouchMatrixTest()" class="px-4 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold shadow">完成並退出 (Esc)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 拍照存證 Modal -->
+    <div id="photo-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/90 flex-col items-center justify-center backdrop-blur-md transition-opacity">
+      <div class="relative w-full max-w-3xl px-4 flex flex-col items-center">
+        <div class="w-full flex justify-between items-center mb-4">
+          <h3 class="text-white text-xl font-bold flex items-center"><i data-lucide="camera" class="w-5 h-5 mr-2 text-blue-400"></i> 拍照存證 (現場機櫃 / 銘牌 / 設備紀錄)</h3>
+        </div>
+        <video id="photo-video-stream" autoplay playsinline class="w-full max-h-[60vh] bg-black rounded-xl border border-slate-700 shadow-2xl object-cover"></video>
+        <div class="flex gap-4 mt-6">
+          <button onclick="window.avApp.closePhotoModal()" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-medium transition-colors">取消</button>
+          <button onclick="window.avApp.takePhoto()" class="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold shadow-[0_0_20px_rgba(37,99,235,0.4)] transition-all">拍下照片並儲存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 相片放大檢視 Lightbox -->
+    <div id="photo-lightbox" onclick="window.avApp.closePhotoLightbox()" class="hidden fixed inset-0 z-[110] bg-black/90 flex-col items-center justify-center p-4 backdrop-blur-md cursor-pointer">
+      <img id="photo-lightbox-img" src="" class="max-w-full max-h-[82vh] rounded-xl border border-slate-700 shadow-2xl">
+      <p id="photo-lightbox-caption" class="text-slate-300 text-sm mt-3"></p>
+    </div>
+
+    <!-- 匯出報告與手寫簽名 Modal -->
+    <div id="export-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/85 items-center justify-center backdrop-blur-md p-4 overflow-y-auto">
+      <div class="bg-slate-900 p-6 md:p-8 rounded-2xl border border-slate-700 w-full max-w-2xl my-auto shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+        <h3 class="text-2xl font-bold text-white mb-5 flex items-center">
+          <i data-lucide="file-signature" class="w-7 h-7 mr-3 text-blue-500"></i> 工程驗收資訊與電子簽署
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">專案名稱</label>
+            <input type="text" id="proj-name" oninput="window.avApp.saveToLocalStorage()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500" placeholder="例: 主會議室 / 演講廳">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">測試位置 / 房號</label>
+            <input type="text" id="proj-room" oninput="window.avApp.saveToLocalStorage()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500" placeholder="例: Room A / 3F">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">負責工程師</label>
+            <input type="text" id="proj-tech" oninput="window.avApp.saveToLocalStorage()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500" placeholder="填寫工程師姓名">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-semibold text-slate-300">客戶 / 場地代表簽署 (高解析度):</span>
+              <button onclick="window.avApp.clearSignature('sig-client')" class="text-[10px] text-slate-400 hover:text-white px-2 py-0.5 bg-slate-800 rounded">重簽</button>
+            </div>
+            <canvas id="sig-client" class="sig-canvas w-full h-[120px] bg-white rounded-lg border border-slate-600"></canvas>
+          </div>
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-semibold text-slate-300">驗收工程師簽署 (高解析度):</span>
+              <button onclick="window.avApp.clearSignature('sig-tech')" class="text-[10px] text-slate-400 hover:text-white px-2 py-0.5 bg-slate-800 rounded">重簽</button>
+            </div>
+            <canvas id="sig-tech" class="sig-canvas w-full h-[120px] bg-white rounded-lg border border-slate-600"></canvas>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button onclick="window.avApp.closeExportModal()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-medium text-sm">取消返回</button>
+          <button onclick="window.avApp.executeExport()" class="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-bold text-sm shadow-lg flex items-center">
+            <i data-lucide="printer" class="w-4 h-4 mr-2"></i> 產生正式驗收報告 (PDF)
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- INLINE_SCRIPT -->
+</body>
+</html>

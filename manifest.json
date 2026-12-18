@@ -1,0 +1,17 @@
+{
+  "name": "AV 硬體綜合診斷平台 (Pro T&C Suite)",
+  "short_name": "AV Diagnostics",
+  "description": "離線優先的專業 AV 工程驗收診斷工具：聲學 RTA、LED Mapping、Lip-Sync、RS-232/HTTP 中控與簽核報告。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

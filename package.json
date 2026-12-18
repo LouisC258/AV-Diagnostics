@@ -1,0 +1,16 @@
+{
+  "name": "av-diagnostics",
+  "version": "3.0.0",
+  "description": "Pro AV T&C Diagnostics Suite — Modular development with one-click offline single-file HTML bundle",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "esbuild": "^0.25.0",
+    "lucide-static": "^0.511.0",
+    "tailwindcss": "^4.1.0"
+  }
+}
