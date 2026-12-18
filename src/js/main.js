@@ -31,6 +31,7 @@ import * as broadcast from './broadcast.js';
 import * as edid from './edid.js';
 import * as control from './control.js';
 import * as report from './report.js';
+import * as easterEgg from './easter-egg.js';
 
 // Expose unified global namespace for inline HTML event handlers
 window.avApp = {
@@ -145,6 +146,10 @@ window.avApp = {
   closeExportModal: report.closeExportModal,
   clearSignature: report.clearSignature,
   executeExport: report.executeExport,
+
+  // Easter Egg
+  triggerCreditTap: easterEgg.triggerCreditTap,
+  closeEasterEggModal: easterEgg.closeEasterEggModal,
 };
 
 // Unified Fullscreen & Escape Coordination
@@ -175,6 +180,7 @@ document.addEventListener('keydown', (e) => {
       io.flushTouchSave();
     }
     closePhotoLightbox();
+    easterEgg.closeEasterEggModal();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 });
